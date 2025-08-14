@@ -1,0 +1,2404 @@
+{
+  "meta": {
+    "title": "Windows Events ‘Periodic Table’ – Enriched Dataset",
+    "version": "2025-08-14-1",
+    "generated_utc": "2025-08-14T13:05:48.886763Z",
+    "source_note": "Manually curated from Windows Security & Sysmon event documentation and DFIR best practices. Tile codes (tcode) follow common poster abbreviations when known; some are practical aliases."
+  },
+  "schema": {
+    "tcode": "Short tile/abbreviation (from poster when known)",
+    "event_id": "Event ID as string",
+    "event_name": "Canonical event name",
+    "category": "Poster legend category (Logon/Logoff, Account Logon, Account Management, Detailed Tracking, DS Access, Object Access, Privilege Use, System, Sysmon Events)",
+    "log_name": "Windows log channel",
+    "provider": "Event provider",
+    "audit_policy": "Windows audit policy/subcategory prerequisite",
+    "subcategory": "Optional subcategory detail",
+    "description": "What the event means and why it matters",
+    "key_fields": "Important fields to capture/index",
+    "detection_ideas": "High-signal detection concepts",
+    "typical_false_positives": "Common benign causes",
+    "mitre_attack": "Related MITRE ATT&CK techniques",
+    "example_queries": "Example queries (e.g., KQL, Sigma rule names)",
+    "notes": "Extra implementation notes"
+  },
+  "events": [
+    {
+      "tcode": "LO",
+      "event_id": "4624",
+      "event_name": "An account was successfully logged on",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": "Logon",
+      "description": "Successful interactive/network logon. New Logon and LogonType are critical.",
+      "key_fields": [
+        "LogonType",
+        "TargetUserName",
+        "TargetDomainName",
+        "IpAddress",
+        "IpPort",
+        "AuthenticationPackageName",
+        "ProcessName",
+        "WorkstationName",
+        "LmPackageName",
+        "ElevatedToken"
+      ],
+      "detection_ideas": [
+        "Unusual LogonType for service accounts (e.g., 2/10 interactive).",
+        "Successful logon from rare country or ASN for the user.",
+        "Logons outside typical hours for the account.",
+        "First-time seen WorkstationName for a privileged user."
+      ],
+      "typical_false_positives": [
+        "VPN concentrator address pools",
+        "Load balancers / jump hosts",
+        "Break-glass accounts used during maintenance"
+      ],
+      "mitre_attack": [
+        "T1078 Valid Accounts"
+      ],
+      "example_queries": {
+        "KQL": "SecurityEvent | where EventID==4624 | summarize count() by TargetUserName, LogonType",
+        "Sigma": "windows/security/winlogon_success.yml"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "LOF",
+      "event_id": "4625",
+      "event_name": "An account failed to log on",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": "Logon",
+      "description": "Failed logon attempt with status/substatus codes indicating reason (bad password, bad username, locked, etc.).",
+      "key_fields": [
+        "LogonType",
+        "TargetUserName",
+        "WorkstationName",
+        "IpAddress",
+        "Status",
+        "SubStatus"
+      ],
+      "detection_ideas": [
+        "Password spraying detection: many 4625 across many accounts with same source IP and Status 0xC000006A/0xC0000064.",
+        "Brute force detection against a single account: high 4625 volume for one user followed by 4624.",
+        "RDP targeting: LogonType 10 from external IPs."
+      ],
+      "typical_false_positives": [
+        "Mobile device password retries",
+        "Misconfigured service accounts",
+        "Old saved credentials on kiosks"
+      ],
+      "mitre_attack": [
+        "T1110 Brute Force"
+      ],
+      "example_queries": {
+        "KQL": "SecurityEvent | where EventID==4625 | summarize Attempts=count() by IpAddress",
+        "Sigma": "windows/builtin/win_bruteforce.yml"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "OFF",
+      "event_id": "4634",
+      "event_name": "An account was logged off",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logoff",
+      "subcategory": "Logoff",
+      "description": "Logoff/completion of a logon session. Often paired with 4624 by LogonID.",
+      "key_fields": [
+        "TargetUserName",
+        "TargetDomainName",
+        "LogonID",
+        "LogonType"
+      ],
+      "detection_ideas": [
+        "Pair with 4624 by LogonID to compute session durations and unusual persistence."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UL",
+      "event_id": "4647",
+      "event_name": "User initiated logoff",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logoff",
+      "subcategory": null,
+      "description": "Explicit user-initiated logoff; not all sessions generate this (e.g., network-only).",
+      "key_fields": [
+        "TargetUserName",
+        "LogonID"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "EXP",
+      "event_id": "4648",
+      "event_name": "A logon was attempted using explicit credentials",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": null,
+      "description": "Explicit credentials via RunAs or secondary logon providers. Often used for lateral movement.",
+      "key_fields": [
+        "TargetUserName",
+        "ProcessName",
+        "IpAddress",
+        "TargetServerName",
+        "AuthenticationPackageName"
+      ],
+      "detection_ideas": [
+        "EXP events where ProcessName is cmd.exe, powershell.exe, or psexecsvc.exe.",
+        "EXP from non-admin workstations targeting servers."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1550 Use Alternate Authentication Material",
+        "T1021 Remote Services"
+      ],
+      "example_queries": {
+        "KQL": "SecurityEvent | where EventID==4648 | project TimeGenerated,TargetUserName,ProcessName,TargetServerName"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "PRV",
+      "event_id": "4672",
+      "event_name": "Special privileges assigned to new logon",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": null,
+      "description": "Assigned to accounts with admin-equivalent privileges at logon (e.g., SeDebugPrivilege).",
+      "key_fields": [
+        "TargetUserName",
+        "PrivilegeList",
+        "LogonID"
+      ],
+      "detection_ideas": [
+        "Alert when PRV occurs on workstations for domain admins.",
+        "New machine/user combination gaining PRV for the first time."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1055 Process Injection",
+        "T1068 Exploitation for Privilege Escalation"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "RST",
+      "event_id": "4778",
+      "event_name": "A session was reconnected to a Window Station",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": null,
+      "description": "RDP reconnection event on target system.",
+      "key_fields": [
+        "TargetUserName",
+        "ClientName",
+        "IpAddress"
+      ],
+      "detection_ideas": [
+        "Unexpected RDP reconnections outside business hours."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "RDC",
+      "event_id": "4779",
+      "event_name": "A session was disconnected from a Window Station",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": null,
+      "description": "RDP disconnect on target system.",
+      "key_fields": [
+        "TargetUserName",
+        "ClientName",
+        "IpAddress"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "TGT",
+      "event_id": "4768",
+      "event_name": "A Kerberos authentication ticket (TGT) was requested",
+      "category": "Account Logon",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Kerberos Authentication Service",
+      "subcategory": null,
+      "description": "KDC issued/authenticated TGT; include client address and ticket options.",
+      "key_fields": [
+        "TargetUserName",
+        "IpAddress",
+        "TicketOptions",
+        "Status"
+      ],
+      "detection_ideas": [
+        "Unusual TGT requests from rare IPs/ASNs.",
+        "TGT for disabled or high value accounts."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1558 Steal or Forge Kerberos Tickets"
+      ],
+      "example_queries": {
+        "KQL": "SecurityEvent | where EventID==4768 | summarize count() by IpAddress"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "TGS",
+      "event_id": "4769",
+      "event_name": "A Kerberos service ticket was requested",
+      "category": "Account Logon",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Kerberos Service Ticket Operations",
+      "subcategory": null,
+      "description": "Client requested service ticket (TGS) to access a SPN; used for lateral movement and kerberoasting.",
+      "key_fields": [
+        "ServiceName",
+        "ServiceSid",
+        "TicketOptions",
+        "IpAddress",
+        "TargetUserName",
+        "Status"
+      ],
+      "detection_ideas": [
+        "High volume of 4769 with RC4 (weak) encryption indicative of kerberoasting.",
+        "4769 bursts against many SPNs from a single host."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1558.003 Kerberoasting"
+      ],
+      "example_queries": {
+        "KQL": "SecurityEvent | where EventID==4769 | summarize by ServiceName, IpAddress"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "DOH",
+      "event_id": "4771",
+      "event_name": "Kerberos pre-authentication failed",
+      "category": "Account Logon",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Kerberos Authentication Service",
+      "subcategory": null,
+      "description": "Pre-auth failure with FailureCode. Often indicates password spraying/bruteforce for Kerberos.",
+      "key_fields": [
+        "TargetUserName",
+        "IpAddress",
+        "FailureCode"
+      ],
+      "detection_ideas": [
+        "Spray detection by grouping FailureCode 0x18 across many users."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DO",
+      "event_id": "4772",
+      "event_name": "Kerberos authentication ticket request failed",
+      "category": "Account Logon",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Kerberos Authentication Service",
+      "subcategory": null,
+      "description": "KDC failed to issue TGT; inspect FailureCode.",
+      "key_fields": [
+        "TargetUserName",
+        "IpAddress",
+        "FailureCode"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CRD",
+      "event_id": "4776",
+      "event_name": "The computer attempted to validate the credentials for an account",
+      "category": "Account Logon",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Credential Validation",
+      "subcategory": null,
+      "description": "NTLM authentication to a DC (workstation/server validating credentials).",
+      "key_fields": [
+        "Workstation",
+        "TargetUserName",
+        "Status"
+      ],
+      "detection_ideas": [
+        "NTLM use where Kerberos is expected.",
+        "CRD spikes from servers not expected to authenticate users."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1556 Modify Authentication Process"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UC",
+      "event_id": "4720",
+      "event_name": "A user account was created",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Creation of a local/domain user account; critical for identity lifecycle monitoring.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName",
+        "SamAccountName",
+        "SidHistory"
+      ],
+      "detection_ideas": [
+        "UC on endpoints (local admin creation).",
+        "UC outside of join/provisioning pipelines."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1136 Create Account"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UE",
+      "event_id": "4722",
+      "event_name": "A user account was enabled",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Re-enabling a disabled account.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [
+        "Previously disabled high-value accounts becoming enabled."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "PC",
+      "event_id": "4723",
+      "event_name": "An attempt was made to change an account's password",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Self-service password change attempt.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName",
+        "Status"
+      ],
+      "detection_ideas": [
+        "Failed changes leading to 4724 resets or 4625 failures."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "PR",
+      "event_id": "4724",
+      "event_name": "An attempt was made to reset an account's password",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Administrative password reset.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [
+        "Password reset of privileged accounts by non-privileged operators."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UD",
+      "event_id": "4725",
+      "event_name": "A user account was disabled",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Account disabled; often part of offboarding or lockout response.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UDD",
+      "event_id": "4726",
+      "event_name": "A user account was deleted",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Account deletion; ensure expected lifecycle.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UVD",
+      "event_id": "4728",
+      "event_name": "A member was added to a security-enabled global group",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Domain global group membership addition.",
+      "key_fields": [
+        "MemberName",
+        "GroupName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [
+        "Additions to Domain Admins, Enterprise Admins, or groups with logon rights."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UVR",
+      "event_id": "4729",
+      "event_name": "A member was removed from a security-enabled global group",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Domain global group membership removal.",
+      "key_fields": [
+        "MemberName",
+        "GroupName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LVA",
+      "event_id": "4732",
+      "event_name": "A member was added to a security-enabled local group",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Local group membership change on a DC/member server/workstation.",
+      "key_fields": [
+        "MemberName",
+        "GroupName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [
+        "Users added to local Administrators on workstations/servers."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LVR",
+      "event_id": "4733",
+      "event_name": "A member was removed from a security-enabled local group",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Local group membership removal.",
+      "key_fields": [
+        "MemberName",
+        "GroupName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LGC",
+      "event_id": "4735",
+      "event_name": "A security-enabled local group was changed",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Local group attribute modification.",
+      "key_fields": [
+        "GroupName",
+        "ChangedAttributes"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "GGC",
+      "event_id": "4737",
+      "event_name": "A security-enabled global group was changed",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Global group attribute modification.",
+      "key_fields": [
+        "GroupName",
+        "ChangedAttributes"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UDA",
+      "event_id": "4740",
+      "event_name": "A user account was locked out",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Indicates lockout policy triggered. Source often shows caller computer.",
+      "key_fields": [
+        "TargetUserName",
+        "CallerComputerName"
+      ],
+      "detection_ideas": [
+        "Lockout storms indicating spray or malfunctioning services."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1110 Brute Force"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UU",
+      "event_id": "4767",
+      "event_name": "A user account was unlocked",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Admin or process unlocked an account.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "GEN",
+      "event_id": "4798",
+      "event_name": "A user's local group membership was enumerated",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Query of a user's local groups on a machine.",
+      "key_fields": [
+        "TargetUserName",
+        "CallerProcessName"
+      ],
+      "detection_ideas": [
+        "Reconnaissance on endpoints by unusual processes."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UVG",
+      "event_id": "4799",
+      "event_name": "A security-enabled local group membership was enumerated",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Query of local group memberships.",
+      "key_fields": [
+        "GroupName",
+        "CallerProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CRD2",
+      "event_id": "4776",
+      "event_name": "NTLM credentials validation",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Credential Validation",
+      "subcategory": null,
+      "description": "Duplicate of CRD for grouping under account management when needed.",
+      "key_fields": [
+        "Workstation",
+        "TargetUserName",
+        "Status"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CA",
+      "event_id": "4741",
+      "event_name": "A computer account was created",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Computer Account Management",
+      "subcategory": null,
+      "description": "Domain computer account creation.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CAD",
+      "event_id": "4743",
+      "event_name": "A computer account was deleted",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Computer Account Management",
+      "subcategory": null,
+      "description": "Domain computer account deletion.",
+      "key_fields": [
+        "TargetUserName",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UAC",
+      "event_id": "4738",
+      "event_name": "A user account was changed",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit User Account Management",
+      "subcategory": null,
+      "description": "Account attribute change (e.g., UAC flags, password never expires).",
+      "key_fields": [
+        "TargetUserName",
+        "ChangedAttributes"
+      ],
+      "detection_ideas": [
+        "'Password never expires' set on non-service accounts."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "P",
+      "event_id": "4688",
+      "event_name": "A new process has been created",
+      "category": "Detailed Tracking",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Process Creation",
+      "subcategory": "Process Creation",
+      "description": "Core process creation event; include parent/child relationship and command line if enabled.",
+      "key_fields": [
+        "NewProcessName",
+        "CommandLine",
+        "ParentProcessName",
+        "TokenElevationType",
+        "IntegrityLevel",
+        "ParentProcessId",
+        "ProcessId",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [
+        "Suspicious LOLBIN abuse (rundll32, regsvr32, mshta, powershell) with encoded or remote payloads.",
+        "Unsigned or rare parent/child relationships (e.g., winword.exe -> powershell.exe).",
+        "Command line contains base64 blobs or known C2 beacons indicators."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1059 Command and Scripting Interpreter",
+        "T1204 User Execution",
+        "T1218 Signed Binary Proxy Execution"
+      ],
+      "example_queries": {
+        "KQL": "SecurityEvent | where EventID==4688 | project TimeGenerated, NewProcessName, CommandLine, ParentProcessName"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "PE",
+      "event_id": "4689",
+      "event_name": "A process has exited",
+      "category": "Detailed Tracking",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Process Creation",
+      "subcategory": null,
+      "description": "Process termination; pair with 4688 for durations and orphan processes.",
+      "key_fields": [
+        "ProcessName",
+        "ProcessId",
+        "ExitStatus",
+        "ParentProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "OA",
+      "event_id": "4663",
+      "event_name": "An attempt was made to access an object",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Object Access",
+      "subcategory": null,
+      "description": "Object access via handle with detailed Accesses. Works with SACLs on objects.",
+      "key_fields": [
+        "ObjectName",
+        "ObjectServer",
+        "ProcessName",
+        "AccessMask",
+        "AccessList",
+        "ShareName"
+      ],
+      "detection_ideas": [
+        "Mass file encryption patterns (many 4663 with Delete/WriteData)."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1486 Data Encrypted for Impact"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "OH",
+      "event_id": "4661",
+      "event_name": "A handle to an object was requested",
+      "category": "DS Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Directory Service Access",
+      "subcategory": null,
+      "description": "Directory Services handle request, often linked with 4662 during LDAP operations.",
+      "key_fields": [
+        "ObjectName",
+        "ObjectType",
+        "ProcessName",
+        "AccessMask"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DOO",
+      "event_id": "4662",
+      "event_name": "An operation was performed on an object",
+      "category": "DS Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Directory Service Changes",
+      "subcategory": null,
+      "description": "Directory Services operation against an AD object with attribute list.",
+      "key_fields": [
+        "ObjectName",
+        "ObjectType",
+        "OperationType",
+        "Attributes"
+      ],
+      "detection_ideas": [
+        "Privilege escalation via adminSDHolder or ACL backdoors."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1222 File and Directory Permissions Modification"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DOM",
+      "event_id": "5136",
+      "event_name": "A directory service object was modified",
+      "category": "DS Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Directory Service Changes",
+      "subcategory": null,
+      "description": "Object attribute modification in AD.",
+      "key_fields": [
+        "ObjectDN",
+        "AttributeLDAPDisplayName",
+        "OperationType",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [
+        "Changes to sensitive groups (e.g., AdminSDHolder, GPOs)."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DOC",
+      "event_id": "5137",
+      "event_name": "A directory service object was created",
+      "category": "DS Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Directory Service Changes",
+      "subcategory": null,
+      "description": "New object creation in AD.",
+      "key_fields": [
+        "ObjectDN",
+        "Class",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DOD",
+      "event_id": "5141",
+      "event_name": "A directory service object was deleted",
+      "category": "DS Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Directory Service Changes",
+      "subcategory": null,
+      "description": "Deletion in AD directory.",
+      "key_fields": [
+        "ObjectDN",
+        "Class",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DOH",
+      "event_id": "5139",
+      "event_name": "A directory service object was moved",
+      "category": "DS Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Directory Service Changes",
+      "subcategory": null,
+      "description": "Object move/rename in AD.",
+      "key_fields": [
+        "ObjectDN",
+        "NewObjectDN",
+        "SubjectUserName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FS",
+      "event_id": "4656",
+      "event_name": "A handle to an object was requested",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Object Access",
+      "subcategory": null,
+      "description": "Object handle request with desired access; combine with 4663 for effective access.",
+      "key_fields": [
+        "ObjectName",
+        "ProcessName",
+        "AccessMask",
+        "AccessReasons",
+        "ObjectType"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FSD",
+      "event_id": "4660",
+      "event_name": "An object was deleted",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Object Access",
+      "subcategory": null,
+      "description": "Object deletion event.",
+      "key_fields": [
+        "ObjectName",
+        "ProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "T",
+      "event_id": "4698",
+      "event_name": "A scheduled task was created",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Other Object Access Events",
+      "subcategory": null,
+      "description": "Creation/registration of a Windows Scheduled Task.",
+      "key_fields": [
+        "TaskName",
+        "ProcessName",
+        "Author",
+        "Hidden",
+        "RunAsUser",
+        "Command"
+      ],
+      "detection_ideas": [
+        "Creation of hidden or SYSTEM-run tasks with suspicious commands."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1053.005 Scheduled Task"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "TM",
+      "event_id": "4702",
+      "event_name": "A scheduled task was updated",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Other Object Access Events",
+      "subcategory": null,
+      "description": "Modification to an existing task.",
+      "key_fields": [
+        "TaskName",
+        "ProcessName",
+        "Changes"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "TD",
+      "event_id": "4699",
+      "event_name": "A scheduled task was deleted",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Other Object Access Events",
+      "subcategory": null,
+      "description": "Task deletion which may be used for anti-forensics.",
+      "key_fields": [
+        "TaskName",
+        "ProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "TE",
+      "event_id": "4700",
+      "event_name": "A scheduled task was enabled",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Other Object Access Events",
+      "subcategory": null,
+      "description": "Task enable toggle.",
+      "key_fields": [
+        "TaskName",
+        "ProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "TDA",
+      "event_id": "4701",
+      "event_name": "A scheduled task was disabled",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Other Object Access Events",
+      "subcategory": null,
+      "description": "Task disable toggle.",
+      "key_fields": [
+        "TaskName",
+        "ProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FC",
+      "event_id": "5156",
+      "event_name": "The Windows Filtering Platform has permitted a connection",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Filtering Platform Connection",
+      "subcategory": null,
+      "description": "Allowed network connection with source/destination, app, and direction.",
+      "key_fields": [
+        "SourceAddress",
+        "SourcePort",
+        "DestAddress",
+        "DestPort",
+        "Application"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FBC",
+      "event_id": "5157",
+      "event_name": "The Windows Filtering Platform has blocked a connection",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Filtering Platform Connection",
+      "subcategory": null,
+      "description": "Blocked connection attempt.",
+      "key_fields": [
+        "SourceAddress",
+        "SourcePort",
+        "DestAddress",
+        "DestPort",
+        "Application"
+      ],
+      "detection_ideas": [
+        "Egress blocks from servers that should not reach the internet."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FBL",
+      "event_id": "5158",
+      "event_name": "The Windows Filtering Platform blocked bind to a local port",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Filtering Platform Connection",
+      "subcategory": null,
+      "description": "Blocked bind/listen operation on a local port.",
+      "key_fields": [
+        "Application",
+        "SourcePort"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FL",
+      "event_id": "5154",
+      "event_name": "The Windows Filtering Platform has permitted an application to listen on a port",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Filtering Platform Connection",
+      "subcategory": null,
+      "description": "Allowed bind/listen on a local port.",
+      "key_fields": [
+        "Application",
+        "SourcePort"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "SRV",
+      "event_id": "4697",
+      "event_name": "A service was installed in the system",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Other Object Access Events",
+      "subcategory": null,
+      "description": "Service install (persistence). Track ImagePath and ServiceType.",
+      "key_fields": [
+        "ServiceName",
+        "ServiceFileName",
+        "ServiceType",
+        "StartType",
+        "AccountName"
+      ],
+      "detection_ideas": [
+        "Unsigned binaries or installs to unusual directories (e.g., ProgramData)."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1543 Create or Modify System Process"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "REG",
+      "event_id": "4657",
+      "event_name": "A registry value was modified",
+      "category": "Privilege Use",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Registry",
+      "subcategory": null,
+      "description": "Registry value set; requires object auditing on keys. Often logged as Object Access, surfaced here for attacker tradecraft.",
+      "key_fields": [
+        "ObjectName",
+        "ProcessName",
+        "NewValue",
+        "OldValue"
+      ],
+      "detection_ideas": [
+        "Autoruns modifications (Run/RunOnce), security controls tampering."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "POP",
+      "event_id": "4670",
+      "event_name": "Permissions on an object were changed",
+      "category": "Privilege Use",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Object Access",
+      "subcategory": null,
+      "description": "ACL or ownership changes; strong indicator of tampering.",
+      "key_fields": [
+        "ObjectName",
+        "ProcessName",
+        "ObjectType",
+        "NewSd"
+      ],
+      "detection_ideas": [
+        "Backdooring adminSDHolder or GPOs."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "PSV",
+      "event_id": "4674",
+      "event_name": "An operation was attempted on a privileged object",
+      "category": "Privilege Use",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Privilege Use",
+      "subcategory": null,
+      "description": "Access to a privileged object type.",
+      "key_fields": [
+        "ObjectServer",
+        "ObjectType",
+        "ProcessName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FSA",
+      "event_id": "5140",
+      "event_name": "A network share object was accessed",
+      "category": "Privilege Use",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Object Access",
+      "subcategory": null,
+      "description": "SMB share access (if auditing enabled).",
+      "key_fields": [
+        "ShareName",
+        "RelativeTargetName",
+        "ClientAddress"
+      ],
+      "detection_ideas": [
+        "Anonymous access to admin shares (C$, ADMIN$)."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1021.002 SMB/Windows Admin Shares"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "W",
+      "event_id": "4608",
+      "event_name": "Windows is starting up",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "Generated on system boot.",
+      "key_fields": [
+        "BootTime"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "TOK",
+      "event_id": "4616",
+      "event_name": "The system time was changed",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "System time modification which may be anti-forensics.",
+      "key_fields": [
+        "PreviousTime",
+        "NewTime",
+        "ProcessName"
+      ],
+      "detection_ideas": [
+        "Time change by non-approved processes/users."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FWS",
+      "event_id": "5025",
+      "event_name": "The Windows Firewall Service has been stopped",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "Firewall service stop (operational risk).",
+      "key_fields": [
+        "ServiceName"
+      ],
+      "detection_ideas": [
+        "Alert when FWS occurs on servers/workstations."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FBI",
+      "event_id": "5031",
+      "event_name": "The Windows Firewall blocked an application",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "Firewall blocked app.",
+      "key_fields": [
+        "ApplicationPath",
+        "RuleName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FW",
+      "event_id": "5024",
+      "event_name": "The Windows Firewall Service has been started",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "Firewall service start.",
+      "key_fields": [
+        "ServiceName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FL2",
+      "event_id": "5152",
+      "event_name": "The Windows Filtering Platform blocked a packet",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Filtering Platform Packet Drop",
+      "subcategory": null,
+      "description": "Low-level packet block.",
+      "key_fields": [
+        "SourceAddress",
+        "DestAddress",
+        "Protocol"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LOG",
+      "event_id": "1102",
+      "event_name": "The audit log was cleared",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "Security event log cleared; strong indicator of anti-forensics.",
+      "key_fields": [
+        "SubjectUserName",
+        "Computer"
+      ],
+      "detection_ideas": [
+        "Always alert on 1102 and capture last user/process context."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LSD",
+      "event_id": "1100",
+      "event_name": "The event logging service has shut down",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "Security logging service stopped.",
+      "key_fields": [
+        "ShutdownTime"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "SP",
+      "event_id": "1",
+      "event_name": "Process Create",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Rich process creation including hash, command line, parent, user SID.",
+      "key_fields": [
+        "Image",
+        "CommandLine",
+        "ParentImage",
+        "ParentCommandLine",
+        "Hashes",
+        "User",
+        "IntegrityLevel",
+        "ParentProcessGuid",
+        "ProcessGuid"
+      ],
+      "detection_ideas": [
+        "LoLBIN abuse, encoded commands, suspicious parents."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1059",
+        "T1204",
+        "T1218"
+      ],
+      "example_queries": {
+        "KQL": "Sysmon | where EventID==1 | project TimeGenerated, Image, CommandLine, ParentImage"
+      },
+      "notes": ""
+    },
+    {
+      "tcode": "NET",
+      "event_id": "3",
+      "event_name": "Network connection detected",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Outbound/inbound TCP/UDP connections by process.",
+      "key_fields": [
+        "Image",
+        "Initiated",
+        "DestinationIp",
+        "DestinationPort",
+        "SourceIp",
+        "SourcePort",
+        "Protocol",
+        "User"
+      ],
+      "detection_ideas": [
+        "Rare external connections by system processes; C2 beacons."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1071 Application Layer Protocol"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "SPE",
+      "event_id": "5",
+      "event_name": "Process terminated",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Process end correlating with ProcessGuid from Event 1.",
+      "key_fields": [
+        "Image",
+        "ProcessGuid",
+        "User"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DRV",
+      "event_id": "6",
+      "event_name": "Driver loaded",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Kernel driver load (signed/unsigned, hashes).",
+      "key_fields": [
+        "DriverLoaded",
+        "Hashes",
+        "Signature",
+        "SignatureStatus"
+      ],
+      "detection_ideas": [
+        "Unsigned drivers or living-off-the-land rootkits."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1547.006 Kernel Modules and Extensions"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "IMG",
+      "event_id": "7",
+      "event_name": "Image loaded",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "DLL load events; useful to catch unsigned/rare modules.",
+      "key_fields": [
+        "ImageLoaded",
+        "Image",
+        "Hashes",
+        "Signed",
+        "SignatureStatus"
+      ],
+      "detection_ideas": [
+        "Unsigned modules in sensitive processes; LOLBAS DLLs."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1574.002 DLL Search Order Hijacking"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "INJ",
+      "event_id": "8",
+      "event_name": "CreateRemoteThread",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Cross-process thread creation indicative of process injection.",
+      "key_fields": [
+        "SourceImage",
+        "TargetImage",
+        "StartFunction",
+        "StartAddress"
+      ],
+      "detection_ideas": [
+        "Office -> powershell.exe injection; AV/EDR targeting."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1055 Process Injection"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "RAW",
+      "event_id": "9",
+      "event_name": "RawAccessRead",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Direct disk access (ransomware/forensics tools).",
+      "key_fields": [
+        "Image",
+        "Device"
+      ],
+      "detection_ideas": [
+        "Raw reads by user processes."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1006 Direct Volume Access"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "PA",
+      "event_id": "10",
+      "event_name": "ProcessAccess",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "OpenProcess access flags revealing credential dumping or tampering.",
+      "key_fields": [
+        "SourceImage",
+        "TargetImage",
+        "GrantedAccess",
+        "CallTrace"
+      ],
+      "detection_ideas": [
+        "lsass.exe targeted with 0x1fffff; unusual SeDebugPrivilege use."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1003 OS Credential Dumping"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FIL",
+      "event_id": "11",
+      "event_name": "FileCreate",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "File create with hashes (config dependent).",
+      "key_fields": [
+        "Image",
+        "TargetFilename",
+        "Hashes"
+      ],
+      "detection_ideas": [
+        "Suspicious extensions in temp directories; staged payloads."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "RGC",
+      "event_id": "12",
+      "event_name": "RegistryEvent (Create/Delete)",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Registry key create/delete.",
+      "key_fields": [
+        "Image",
+        "TargetObject",
+        "EventType"
+      ],
+      "detection_ideas": [
+        "Autoruns keys, security product tampering."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "RGS",
+      "event_id": "13",
+      "event_name": "RegistryEvent (Value Set)",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Registry value set.",
+      "key_fields": [
+        "Image",
+        "TargetObject",
+        "Details"
+      ],
+      "detection_ideas": [
+        "Run keys; WDigest EnableLogonCredential set to 1."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1112 Modify Registry"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "RGN",
+      "event_id": "14",
+      "event_name": "RegistryEvent (Key/Value Rename)",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Registry rename events.",
+      "key_fields": [
+        "Image",
+        "TargetObject",
+        "NewName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "ADS",
+      "event_id": "15",
+      "event_name": "FileCreateStreamHash",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Alternate Data Stream file create with hash.",
+      "key_fields": [
+        "Image",
+        "TargetFilename",
+        "Contents",
+        "Hashes"
+      ],
+      "detection_ideas": [
+        "ADS used to hide payloads."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1564.004 NTFS File Attributes"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CFG",
+      "event_id": "16",
+      "event_name": "Sysmon configuration change",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Sysmon config was changed or event dropped.",
+      "key_fields": [
+        "Configuration",
+        "Rule"
+      ],
+      "detection_ideas": [
+        "Unauthorized changes reducing visibility."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1562 Impair Defenses"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "NP",
+      "event_id": "17",
+      "event_name": "Pipe Created",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Named pipe created.",
+      "key_fields": [
+        "Image",
+        "PipeName"
+      ],
+      "detection_ideas": [
+        "C2 frameworks named pipes on endpoints."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "NPC",
+      "event_id": "18",
+      "event_name": "Pipe Connected",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Named pipe client connection.",
+      "key_fields": [
+        "Image",
+        "PipeName"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "WMI1",
+      "event_id": "19",
+      "event_name": "WmiEventFilter activity detected",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "WMI persistence/recon activity (filter).",
+      "key_fields": [
+        "Image",
+        "Operation",
+        "Name",
+        "Query"
+      ],
+      "detection_ideas": [
+        "Suspicious permanent event subscriptions."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1546.003 Event Triggered Execution: WMI"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "WMI2",
+      "event_id": "20",
+      "event_name": "WmiEventConsumer activity detected",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "WMI consumer creation/modification.",
+      "key_fields": [
+        "Image",
+        "Operation",
+        "Name",
+        "Type"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "WMI3",
+      "event_id": "21",
+      "event_name": "WmiEventConsumerToFilter activity detected",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Binding between WMI filter and consumer.",
+      "key_fields": [
+        "Image",
+        "Operation",
+        "Filter",
+        "Consumer"
+      ],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "DNS",
+      "event_id": "22",
+      "event_name": "DNS query",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "Per-process DNS resolution event.",
+      "key_fields": [
+        "Image",
+        "QueryName",
+        "QueryStatus",
+        "QueryResults"
+      ],
+      "detection_ideas": [
+        "DNS tunneling or DGA domains."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1071.004 DNS"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "FD",
+      "event_id": "23",
+      "event_name": "FileDelete",
+      "category": "Sysmon Events",
+      "log_name": "Microsoft-Windows-Sysmon/Operational",
+      "provider": "Microsoft-Windows-Sysmon",
+      "audit_policy": "Sysmon (requires Sysmon config)",
+      "subcategory": "Sysmon",
+      "description": "File delete (if configured).",
+      "key_fields": [
+        "Image",
+        "TargetFilename"
+      ],
+      "detection_ideas": [
+        "Mass deletion indicative of ransomware cleanup."
+      ],
+      "typical_false_positives": [],
+      "mitre_attack": [
+        "T1486",
+        "T1070.004 File Deletion"
+      ],
+      "example_queries": {},
+      "notes": ""
+    },
+    
+    
+    {
+      "tcode": "MBR",
+      "event_id": "4627",
+      "event_name": "Group membership information",
+      "category": "Logon/Logoff",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Logon",
+      "subcategory": null,
+      "description": "Group SIDs attached to the logon token. Useful to understand effective privileges at logon.",
+      "key_fields": ["TargetUserName", "TokenElevationType", "TransmittedServices", "GroupMembership"],
+      "detection_ideas": ["Track high-privilege group SIDs (e.g., Administrators, Domain Admins) on interactive logons."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1078"],
+      "example_queries": {},
+      "notes": "Occurs on DCs for Kerberos logons."
+    },
+    {
+      "tcode": "PSC",
+      "event_id": "4673",
+      "event_name": "A privileged service was called",
+      "category": "Privilege Use",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Privilege Use",
+      "subcategory": null,
+      "description": "Invocation of a privileged service interface. Often appears alongside 4674/4688 during elevation attempts.",
+      "key_fields": ["Service", "ProcessName", "SubjectUserName"],
+      "detection_ideas": ["Unusual callers to LSASS/SAM/SECLOG providers."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1548"],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "HLK",
+      "event_id": "4664",
+      "event_name": "An attempt was made to create a hard link",
+      "category": "Object Access",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Object Access",
+      "subcategory": null,
+      "description": "Hard link creation attempt which can be abused for privilege escalation or tampering.",
+      "key_fields": ["SubjectUserName", "ObjectName", "ProcessName", "NewLinkName"],
+      "detection_ideas": ["Hard links targeting system directories by non-admin users."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1068", "T1222"],
+      "example_queries": {},
+      "notes": "Requires object access auditing on relevant paths."
+    },
+    {
+      "tcode": "WS",
+      "event_id": "4609",
+      "event_name": "Windows is shutting down",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Security",
+      "subcategory": null,
+      "description": "System shutdown. Useful for host timeline context and gap analysis.",
+      "key_fields": ["ShutdownType"],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CI",
+      "event_id": "5038",
+      "event_name": "Code integrity determined that the image hash of a file is not valid",
+      "category": "System",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "System Integrity",
+      "subcategory": null,
+      "description": "A binary failed code integrity checks. Strong indicator of tampering or unsigned load policies.",
+      "key_fields": ["FileName", "ProcessName"],
+      "detection_ideas": ["Alert on servers and DCs; correlate with 4688 and 6/7 (Sysmon)."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1553"],
+      "example_queries": {},
+      "notes": "Requires CI/Device Guard features for best signal."
+    },
+    {
+      "tcode": "AUD",
+      "event_id": "4719",
+      "event_name": "System audit policy was changed",
+      "category": "Policy Change",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Policy Change",
+      "subcategory": null,
+      "description": "Windows audit policy/subcategory settings changed.",
+      "key_fields": ["CategoryId", "Category", "SubcategoryGuid", "Subcategory", "Changes"],
+      "detection_ideas": ["Alert when auditing is reduced or disabled."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1562"],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UR+",
+      "event_id": "4704",
+      "event_name": "A user right was assigned",
+      "category": "Policy Change",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Policy Change",
+      "subcategory": null,
+      "description": "User right (privilege) assignment to an account or group.",
+      "key_fields": ["SubjectUserName", "TargetUserOrGroup", "PrivilegeList"],
+      "detection_ideas": ["Alert on SeDebugPrivilege/SeImpersonatePrivilege assignments."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1098", "T1068"],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UR-",
+      "event_id": "4705",
+      "event_name": "A user right was removed",
+      "category": "Policy Change",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Policy Change",
+      "subcategory": null,
+      "description": "Removal of a specific user right (privilege).",
+      "key_fields": ["SubjectUserName", "TargetUserOrGroup", "PrivilegeList"],
+      "detection_ideas": ["Unexpected removal of required service rights; change management verification."],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "KPOL",
+      "event_id": "4713",
+      "event_name": "Kerberos policy was changed",
+      "category": "Policy Change",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Policy Change",
+      "subcategory": null,
+      "description": "Changes to Kerberos policy (ticket lifetimes, enforcement).",
+      "key_fields": ["DomainPolicyChanged", "SubjectUserName"],
+      "detection_ideas": ["Alert on weaker ticket lifetimes or disabled PAC validation."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1558"],
+      "example_queries": {},
+      "notes": "DC only."
+    },
+    {
+      "tcode": "DPC",
+      "event_id": "4739",
+      "event_name": "Domain Policy was changed",
+      "category": "Policy Change",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Policy Change",
+      "subcategory": null,
+      "description": "Significant domain policy changed (e.g., Account, Kerberos, Lockout policies).",
+      "key_fields": ["SubjectUserName", "Changes"],
+      "detection_ideas": ["Out-of-band domain policy changes in production domains."],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": "DC only."
+    },
+    {
+      "tcode": "UGC",
+      "event_id": "4727",
+      "event_name": "A security-enabled global group was created",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Creation of a new global security group in the domain.",
+      "key_fields": ["GroupName", "SubjectUserName"],
+      "detection_ideas": ["New privileged groups created without change tickets."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1098"],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UGD",
+      "event_id": "4730",
+      "event_name": "A security-enabled global group was deleted",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Deletion of a global security group.",
+      "key_fields": ["GroupName", "SubjectUserName"],
+      "detection_ideas": ["Unexpected delete of groups; can be used to break visibility or remove controls."],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LGC+",
+      "event_id": "4731",
+      "event_name": "A security-enabled local group was created",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Local group created on a computer.",
+      "key_fields": ["GroupName", "SubjectUserName", "Computer"],
+      "detection_ideas": ["Creation of local Administrators-like groups on servers/workstations."],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "LGC-",
+      "event_id": "4734",
+      "event_name": "A security-enabled local group was deleted",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Local group deleted on a computer.",
+      "key_fields": ["GroupName", "SubjectUserName", "Computer"],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UGU+",
+      "event_id": "4756",
+      "event_name": "A member was added to a security-enabled universal group",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Universal group membership addition.",
+      "key_fields": ["MemberName", "GroupName", "SubjectUserName"],
+      "detection_ideas": ["Additions to Enterprise Admins or org-wide privileged groups."],
+      "typical_false_positives": [],
+      "mitre_attack": ["T1098"],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UGU-",
+      "event_id": "4757",
+      "event_name": "A member was removed from a security-enabled universal group",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Universal group membership removal.",
+      "key_fields": ["MemberName", "GroupName", "SubjectUserName"],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "UGUC",
+      "event_id": "4758",
+      "event_name": "A security-enabled universal group was changed",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Universal group attributes changed.",
+      "key_fields": ["GroupName", "ChangedAttributes"],
+      "detection_ideas": [],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "GT",
+      "event_id": "4764",
+      "event_name": "A group's type was changed",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Security Group Management",
+      "subcategory": null,
+      "description": "Change of group scope/type (e.g., global ↔ universal).",
+      "key_fields": ["GroupName", "SubjectUserName", "OldType", "NewType"],
+      "detection_ideas": ["Scope/type change enabling broader access across domains."],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    },
+    {
+      "tcode": "CA2",
+      "event_id": "4742",
+      "event_name": "A computer account was changed",
+      "category": "Account Management",
+      "log_name": "Security",
+      "provider": "Microsoft-Windows-Security-Auditing",
+      "audit_policy": "Audit Computer Account Management",
+      "subcategory": null,
+      "description": "Attributes of a computer account were modified.",
+      "key_fields": ["TargetUserName", "ChangedAttributes", "SubjectUserName"],
+      "detection_ideas": ["Unexpected changes to service principals or delegation flags."],
+      "typical_false_positives": [],
+      "mitre_attack": [],
+      "example_queries": {},
+      "notes": ""
+    }
+  ]
+}

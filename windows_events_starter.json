@@ -1,0 +1,1031 @@
+[
+  {
+    "id": "4688",
+    "short": "P",
+    "name": "Process Creation",
+    "category": "Detailed Tracking",
+    "channel": "Security",
+    "description": "A new process was created. Includes parent/child, command line, and token info when enabled.",
+    "mitre": [
+      "T1059",
+      "T1106",
+      "T1204"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4688 | project TimeGenerated, Computer, Account, NewProcessName, CommandLine, ParentProcessName",
+      "splunk": "index=wineventlog sourcetype=\"WinEventLog:Security\" EventCode=4688 | table _time host user New_Process_Name Command_Line Parent_Process_Name"
+    },
+    "triageTips": [
+      "Alert on high-risk parents (e.g., Office, browser, RDP, WMI, PSExec).",
+      "Flag suspicious command line patterns (LOLbins, Base64, encoded/obfuscated)."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4689",
+    "short": "PE",
+    "name": "Process Exit",
+    "category": "Detailed Tracking",
+    "channel": "Security",
+    "description": "A process exited. Useful for completeness and lifetime analysis.",
+    "mitre": [
+      "T1059"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4689 | project TimeGenerated, Computer, Account, ProcessName, ExitStatus",
+      "splunk": "index=wineventlog sourcetype=\"WinEventLog:Security\" EventCode=4689 | table _time host user ProcessName ExitStatus"
+    },
+    "triageTips": [
+      "Correlate with 4688 to track parent-child chains.",
+      "Look for short-lived processes spawning from script hosts."
+    ],
+    "severity": 2,
+    "bbox": null
+  },
+  {
+    "id": "4624",
+    "short": "LO",
+    "name": "Logon Success",
+    "category": "Logon/Logoff",
+    "channel": "Security",
+    "description": "An account successfully logged on. Logon types reveal interactive vs network vs service.",
+    "mitre": [
+      "T1078"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4624 | summarize count() by LogonType, Account, IpAddress, bin(TimeGenerated, 15m)",
+      "splunk": "index=wineventlog EventCode=4624 | stats count by Logon_Type, Account_Name, Source_Network_Address"
+    },
+    "triageTips": [
+      "Watch for Type 3/10 from unusual IPs or geos.",
+      "Monitor service accounts logging in interactively."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4625",
+    "short": "LOF",
+    "name": "Logon Failure",
+    "category": "Logon/Logoff",
+    "channel": "Security",
+    "description": "An account failed to log on. Useful for brute force and password spraying detection.",
+    "mitre": [
+      "T1110"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4625 | summarize Attempts=count() by Account, IpAddress, FailureReason, bin(TimeGenerated, 5m) | where Attempts > 10",
+      "splunk": "index=wineventlog EventCode=4625 | stats count as attempts by Account_Name, Failure_Reason, Source_Network_Address | where attempts>10"
+    },
+    "triageTips": [
+      "High-volume failures to many accounts indicate spraying.",
+      "Failures followed by a single 4624 on same IP often indicate success."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4634",
+    "short": "OFF",
+    "name": "Logoff",
+    "category": "Logon/Logoff",
+    "channel": "Security",
+    "description": "An account logged off. Correlate with 4624 for session duration.",
+    "mitre": [
+      "T1078"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4634 | project TimeGenerated, Account, LogonID, Computer",
+      "splunk": "index=wineventlog EventCode=4634 | table _time host user Logon_ID"
+    },
+    "triageTips": [
+      "Unexpected logoff chains on servers may indicate automation or cleanup.",
+      "Pair with 4647 User Initiated Logoff."
+    ],
+    "severity": 1,
+    "bbox": null
+  },
+  {
+    "id": "4647",
+    "short": "ST",
+    "name": "User Initiated Logoff",
+    "category": "Logon/Logoff",
+    "channel": "Security",
+    "description": "A user triggered logoff. Distinguish user actions vs session drops.",
+    "mitre": [
+      "T1078"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4647 | project TimeGenerated, Account, LogonID, Computer",
+      "splunk": "index=wineventlog EventCode=4647 | table _time host user Logon_ID"
+    },
+    "triageTips": [
+      "Correlate with 4634 for clean session ends.",
+      "Helps suppress false positives in failure storm analysis."
+    ],
+    "severity": 1,
+    "bbox": null
+  },
+  {
+    "id": "4648",
+    "short": "EXP",
+    "name": "Logon Using Explicit Credentials",
+    "category": "Logon/Logoff",
+    "channel": "Security",
+    "description": "A process logged on with explicit creds (runas/overpass/CredSSP).",
+    "mitre": [
+      "T1550",
+      "T1110"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4648 | project TimeGenerated, Account, TargetServerName, ProcessName, IpAddress",
+      "splunk": "index=wineventlog EventCode=4648 | table _time host user ProcessName Target_Server_Name Source_Network_Address"
+    },
+    "triageTips": [
+      "Flag when parent is Office, browser, or script hosts.",
+      "Investigate cross-host credential usage."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4672",
+    "short": "PRV",
+    "name": "Special Privileges Assigned to New Logon",
+    "category": "Privilege Use",
+    "channel": "Security",
+    "description": "A logon received elevated privileges (SeDebug, SeTcb, etc.).",
+    "mitre": [
+      "T1078",
+      "T1068"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4672 | project TimeGenerated, Account, Privileges, IpAddress",
+      "splunk": "index=wineventlog EventCode=4672 | table _time host user Privileges"
+    },
+    "triageTips": [
+      "Alert on non-admins receiving admin-only privileges.",
+      "Look for 4672 shortly before admin-sensitive activity."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "4673",
+    "short": "PSV",
+    "name": "Privileged Service Called",
+    "category": "Privilege Use",
+    "channel": "Security",
+    "description": "A privileged service was called by a process.",
+    "mitre": [
+      "T1068",
+      "T1548"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4673 | project TimeGenerated, Account, Service, ProcessName",
+      "splunk": "index=wineventlog EventCode=4673 | table _time host user Service ProcessName"
+    },
+    "triageTips": [
+      "Correlate with 4674 and 4688 to detect privilege escalation.",
+      "Investigate when invoked by unusual parents."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4674",
+    "short": "PRC",
+    "name": "Operation on a Privileged Object",
+    "category": "Privilege Use",
+    "channel": "Security",
+    "description": "An operation was attempted on a privileged object.",
+    "mitre": [
+      "T1548"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4674 | project TimeGenerated, Account, ObjectServer, ObjectName, ProcessName",
+      "splunk": "index=wineventlog EventCode=4674 | table _time host user Object_Server Object_Name ProcessName"
+    },
+    "triageTips": [
+      "Watch for LSASS and SAM objects being accessed.",
+      "Pair with 4663 Object Access and Sysmon 10 ProcessAccess."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4768",
+    "short": "TGT",
+    "name": "Kerberos TGT Requested",
+    "category": "Account Logon",
+    "channel": "Security",
+    "description": "An account requested a Kerberos TGT.",
+    "mitre": [
+      "T1558"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4768 | summarize count() by TargetUserName, IpAddress, bin(TimeGenerated, 15m)",
+      "splunk": "index=wineventlog EventCode=4768 | stats count by Target_User_Name, Client_Address"
+    },
+    "triageTips": [
+      "Monitor for spikes from single IPs (password spray).",
+      "Look for service accounts targeted at odd hours."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4769",
+    "short": "STK",
+    "name": "Kerberos Service Ticket Requested",
+    "category": "Account Logon",
+    "channel": "Security",
+    "description": "A service ticket (TGS) was requested for a service principal.",
+    "mitre": [
+      "T1558"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4769 | project TimeGenerated, ServiceName, TargetUserName, IpAddress, TicketOptions",
+      "splunk": "index=wineventlog EventCode=4769 | table _time host Service_Name Target_User_Name Client_Address Ticket_Options"
+    },
+    "triageTips": [
+      "Look for RC4 tickets that may indicate kerberoasting.",
+      "Flag requests for uncommon SPNs."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4771",
+    "short": "PRE",
+    "name": "Kerberos Pre-Auth Failed",
+    "category": "Account Logon",
+    "channel": "Security",
+    "description": "Kerberos pre-authentication failed for an account.",
+    "mitre": [
+      "T1110",
+      "T1558"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4771 | summarize Attempts=count() by TargetUserName, FailureCode, IpAddress, bin(TimeGenerated, 5m) | where Attempts > 10",
+      "splunk": "index=wineventlog EventCode=4771 | stats count as attempts by Target_User_Name, Failure_Code, Client_Address | where attempts>10"
+    },
+    "triageTips": [
+      "High-rate failures to many users indicate password spraying.",
+      "Correlate with later 4769/4624 from same IP."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4776",
+    "short": "CRD",
+    "name": "NTLM Authentication",
+    "category": "Account Logon",
+    "channel": "Security",
+    "description": "NTLM authentication attempt via the DC.",
+    "mitre": [
+      "T1110",
+      "T1557"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4776 | project TimeGenerated, Workstation, TargetUserName, Status",
+      "splunk": "index=wineventlog EventCode=4776 | table _time host Workstation_Name Target_User_Name Status"
+    },
+    "triageTips": [
+      "Flag legacy NTLM on hardened networks.",
+      "Group failures to detect brute force."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4720",
+    "short": "UCR",
+    "name": "User Account Created",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user account was created.",
+    "mitre": [
+      "T1136"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4720 | project TimeGenerated, SubjectAccount, TargetAccount, Computer",
+      "splunk": "index=wineventlog EventCode=4720 | table _time host Subject_Account Target_Account"
+    },
+    "triageTips": [
+      "Alert on creation outside change windows.",
+      "Check if the new user is added to privileged groups soon after."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4723",
+    "short": "PC",
+    "name": "Attempt to Change Account Password",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "An attempt was made to change an account's password.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4723 | project TimeGenerated, SubjectAccount, TargetAccount",
+      "splunk": "index=wineventlog EventCode=4723 | table _time host Subject_Account Target_Account"
+    },
+    "triageTips": [
+      "Investigate when subject != target (admin changing others).",
+      "Spike of attempts may indicate takeover attempts."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4724",
+    "short": "PR",
+    "name": "Attempt to Reset Account Password",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "An attempt was made to reset an account's password.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4724 | project TimeGenerated, SubjectAccount, TargetAccount",
+      "splunk": "index=wineventlog EventCode=4724 | table _time host Subject_Account Target_Account"
+    },
+    "triageTips": [
+      "Resetting service account passwords may break services\u2014check intent.",
+      "Pair with 4672 for privilege context."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4725",
+    "short": "UDA",
+    "name": "User Account Disabled",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user account was disabled.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4725 | project TimeGenerated, SubjectAccount, TargetAccount",
+      "splunk": "index=wineventlog EventCode=4725 | table _time host Subject_Account Target_Account"
+    },
+    "triageTips": [
+      "Ensure deprovision follows policy; unexpected disables may be malicious.",
+      "Watch for re-enable events soon after."
+    ],
+    "severity": 2,
+    "bbox": null
+  },
+  {
+    "id": "4726",
+    "short": "UD",
+    "name": "User Account Deleted",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user account was deleted.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4726 | project TimeGenerated, SubjectAccount, TargetAccount",
+      "splunk": "index=wineventlog EventCode=4726 | table _time host Subject_Account Target_Account"
+    },
+    "triageTips": [
+      "Confirm change ticket; unexpected deletions may hide activity.",
+      "Correlate with group membership changes."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4728",
+    "short": "UGA",
+    "name": "Member Added to Global Group",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user was added to a global security group.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4728 | project TimeGenerated, MemberName, TargetSid, GroupName",
+      "splunk": "index=wineventlog EventCode=4728 | table _time host Member_Name Group_Name"
+    },
+    "triageTips": [
+      "Alert for additions to privileged groups (e.g., Domain Admins).",
+      "Pair with 4729 removals to spot hide/restore patterns."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "4729",
+    "short": "UGR",
+    "name": "Member Removed from Global Group",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user was removed from a global security group.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4729 | project TimeGenerated, MemberName, GroupName",
+      "splunk": "index=wineventlog EventCode=4729 | table _time host Member_Name Group_Name"
+    },
+    "triageTips": [
+      "Sudden removals may indicate covering of tracks.",
+      "Audit alongside 4728/4735."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4732",
+    "short": "LGA",
+    "name": "Member Added to Local Group",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user was added to a local group on a machine.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4732 | project TimeGenerated, MemberName, GroupName, Computer",
+      "splunk": "index=wineventlog EventCode=4732 | table _time host Member_Name Group_Name"
+    },
+    "triageTips": [
+      "Alert when added to local Administrators or Remote Desktop Users.",
+      "Often appears in lateral movement staging."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "4733",
+    "short": "LGR",
+    "name": "Member Removed from Local Group",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A user was removed from a local group.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4733 | project TimeGenerated, MemberName, GroupName, Computer",
+      "splunk": "index=wineventlog EventCode=4733 | table _time host Member_Name Group_Name"
+    },
+    "triageTips": [
+      "Unexpected removals may indicate tampering with audit trails.",
+      "Diff against expected baseline memberships."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4735",
+    "short": "GC",
+    "name": "Group Modified",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "A security-enabled group was changed.",
+    "mitre": [
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4735 | project TimeGenerated, GroupName, ChangedAttributes",
+      "splunk": "index=wineventlog EventCode=4735 | table _time host Group_Name"
+    },
+    "triageTips": [
+      "Watch for scope or type changes that enable privileges.",
+      "Correlate with 4728/4729 membership changes."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4740",
+    "short": "LD",
+    "name": "Account Locked Out",
+    "category": "Account Management",
+    "channel": "Security",
+    "description": "An account was locked out due to too many failures.",
+    "mitre": [
+      "T1110"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4740 | summarize count() by TargetAccount, CallerComputerName, bin(TimeGenerated, 5m)",
+      "splunk": "index=wineventlog EventCode=4740 | stats count by Target_Account Caller_Computer_Name"
+    },
+    "triageTips": [
+      "Cluster by source to find the spray origin.",
+      "Often follows a wave of 4625 failures."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "4663",
+    "short": "OA",
+    "name": "Attempted Object Access",
+    "category": "Object Access",
+    "channel": "Security",
+    "description": "An attempt was made to access an object (requires SACL).",
+    "mitre": [
+      "T1003",
+      "T1087"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4663 | project TimeGenerated, ObjectName, ObjectType, ProcessName, AccessMask, Account",
+      "splunk": "index=wineventlog EventCode=4663 | table _time host Object_Name Object_Type ProcessName Access_Mask user"
+    },
+    "triageTips": [
+      "Enable SACLs on sensitive files/registry keys (SAM, LSASS).",
+      "Pair with Sysmon 10 for LSASS access."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "4662",
+    "short": "DOO",
+    "name": "Operation on Directory Service Object",
+    "category": "DS Access",
+    "channel": "Security",
+    "description": "A DS object was changed or accessed (AD auditing).",
+    "mitre": [
+      "T1484",
+      "T1098"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4662 | project TimeGenerated, ObjectName, Properties, Account",
+      "splunk": "index=wineventlog EventCode=4662 | table _time Object_Name Properties user"
+    },
+    "triageTips": [
+      "Monitor changes to GPOs and privileged group objects.",
+      "Useful for DC-level detections."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "4697",
+    "short": "SRV",
+    "name": "Service Installed",
+    "category": "System",
+    "channel": "Security",
+    "description": "A service was installed on the system.",
+    "mitre": [
+      "T1543"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 4697 | project TimeGenerated, ServiceName, ServiceFileName, Account, Computer",
+      "splunk": "index=wineventlog EventCode=4697 | table _time host Service_Name Service_File_Name user"
+    },
+    "triageTips": [
+      "Flag unsigned or temp-path service binaries.",
+      "Correlate with 4688 (installer/parent)."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "5140",
+    "short": "FSA",
+    "name": "Share Accessed",
+    "category": "Object Access",
+    "channel": "Security",
+    "description": "A network share was accessed.",
+    "mitre": [
+      "T1021"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 5140 | project TimeGenerated, ShareName, RelativeTargetName, IpAddress, Account",
+      "splunk": "index=wineventlog EventCode=5140 | table _time host Share_Name Relative_Target_Name user Source_Network_Address"
+    },
+    "triageTips": [
+      "Watch for admin shares (C$, ADMIN$) from non-admin hosts.",
+      "Sequence with 5156 allows for exfil/lateral movement."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "5156",
+    "short": "FC",
+    "name": "WFP Allowed Connection",
+    "category": "System",
+    "channel": "Security",
+    "description": "Windows Filtering Platform permitted a connection.",
+    "mitre": [
+      "T1021",
+      "T1041"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 5156 | summarize count() by Computer, SourceAddress, SourcePort, DestAddress, DestPort",
+      "splunk": "index=wineventlog EventCode=5156 | stats count by Computer, Source_Address, Source_Port, Destination_Address, Destination_Port"
+    },
+    "triageTips": [
+      "Filter to sensitive ports (RDP, SMB, WinRM).",
+      "Join with 4688 parent processes for network-aware detections."
+    ],
+    "severity": 2,
+    "bbox": null
+  },
+  {
+    "id": "5157",
+    "short": "FBC",
+    "name": "WFP Blocked Connection",
+    "category": "System",
+    "channel": "Security",
+    "description": "Windows Filtering Platform blocked a connection.",
+    "mitre": [
+      "T1021",
+      "T1041"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 5157 | summarize count() by Computer, SourceAddress, SourcePort, DestAddress, DestPort",
+      "splunk": "index=wineventlog EventCode=5157 | stats count by Computer, Source_Address, Source_Port, Destination_Address, Destination_Port"
+    },
+    "triageTips": [
+      "Use for deny-list validation and probing detection.",
+      "Spike of blocks from one host may indicate scanning."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "6416",
+    "short": "USB",
+    "name": "New External Device Recognized",
+    "category": "System",
+    "channel": "Security",
+    "description": "A new external device was recognized by Windows (e.g., USB).",
+    "mitre": [
+      "T1200",
+      "T1092"
+    ],
+    "queries": {
+      "kql": "SecurityEvent | where EventID == 6416 | project TimeGenerated, DeviceDescription, ClassName, Manufacturer, Computer",
+      "splunk": "index=wineventlog EventCode=6416 | table _time host Device_Description Class_Name Manufacturer"
+    },
+    "triageTips": [
+      "Alert on storage devices on servers/DCs.",
+      "Correlate with data movement events."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 1",
+    "short": "SP",
+    "name": "Process Create",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Sysmon process start with hashes, command line, parent, and signature info.",
+    "mitre": [
+      "T1059",
+      "T1106"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 1 | project TimeGenerated, Computer, Image, CommandLine, ParentImage, Hashes",
+      "splunk": "index=sysmon EventCode=1 | table _time host Image CommandLine ParentImage Hashes"
+    },
+    "triageTips": [
+      "Track LOLbins and unsigned parents.",
+      "Hash enrichment helps spot known malware."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 3",
+    "short": "NET",
+    "name": "Network Connection",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Outbound/Inbound network connections with process context.",
+    "mitre": [
+      "T1071",
+      "T1041"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 3 | project TimeGenerated, Computer, Image, SourceIp, SourcePort, DestinationIp, DestinationPort, Protocol",
+      "splunk": "index=sysmon EventCode=3 | table _time host Image SourceIp SourcePort DestinationIp DestinationPort Protocol"
+    },
+    "triageTips": [
+      "Join with DNS (Sysmon 22).",
+      "Flag suspicious ports and beaconing intervals."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 5",
+    "short": "SPE",
+    "name": "Process Terminated",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A process terminated. Pairs with EventID 1 for lifecycle.",
+    "mitre": [
+      "T1059"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 5 | project TimeGenerated, Computer, Image, User",
+      "splunk": "index=sysmon EventCode=5 | table _time host Image User"
+    },
+    "triageTips": [
+      "Short-lived processes from script hosts are suspicious.",
+      "Pivot to parent/child processes."
+    ],
+    "severity": 2,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 6",
+    "short": "DRV",
+    "name": "Driver Loaded",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Kernel driver load with signature info.",
+    "mitre": [
+      "T1547",
+      "T1014"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 6 | project TimeGenerated, Computer, ImageLoaded, Signed, Signature",
+      "splunk": "index=sysmon EventCode=6 | table _time host ImageLoaded Signed Signature"
+    },
+    "triageTips": [
+      "Unsigned kernel drivers are high-risk.",
+      "Check for LOLDrivers / BYOVD patterns."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 7",
+    "short": "IMG",
+    "name": "Image Loaded",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Module/DLL load for a process.",
+    "mitre": [
+      "T1055"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 7 | project TimeGenerated, Computer, Image, ImageLoaded, Signed, Signature",
+      "splunk": "index=sysmon EventCode=7 | table _time host Image ImageLoaded Signed Signature"
+    },
+    "triageTips": [
+      "Watch for unsigned DLLs and temp-path modules.",
+      "Good for detecting DLL search order hijacking."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 8",
+    "short": "INJ",
+    "name": "CreateRemoteThread",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A thread was injected into another process.",
+    "mitre": [
+      "T1055"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 8 | project TimeGenerated, Computer, SourceImage, TargetImage, StartAddress, StartModule",
+      "splunk": "index=sysmon EventCode=8 | table _time host SourceImage TargetImage StartAddress StartModule"
+    },
+    "triageTips": [
+      "Very high signal for process injection.",
+      "Common with Cobalt Strike, Meterpreter, etc."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 9",
+    "short": "RAW",
+    "name": "RawAccessRead",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Reads to the disk directly, bypassing file system.",
+    "mitre": [
+      "T1006",
+      "T1561"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 9 | project TimeGenerated, Computer, Image, Device",
+      "splunk": "index=sysmon EventCode=9 | table _time host Image Device"
+    },
+    "triageTips": [
+      "Used by some disk wipers and EDR evasion.",
+      "Rare in normal environments."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 10",
+    "short": "PA",
+    "name": "ProcessAccess",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A process accessed another process handle (e.g., LSASS).",
+    "mitre": [
+      "T1003"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 10 | project TimeGenerated, Computer, SourceImage, TargetImage, GrantedAccess, CallTrace",
+      "splunk": "index=sysmon EventCode=10 | table _time host SourceImage TargetImage GrantedAccess CallTrace"
+    },
+    "triageTips": [
+      "Alert on access to LSASS, especially by non-system processes.",
+      "Join with 4663 and 4688 for strong detections."
+    ],
+    "severity": 5,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 11",
+    "short": "FIL",
+    "name": "FileCreate",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "New file created.",
+    "mitre": [
+      "T1105",
+      "T1560"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 11 | project TimeGenerated, Computer, Image, TargetFilename",
+      "splunk": "index=sysmon EventCode=11 | table _time host Image TargetFilename"
+    },
+    "triageTips": [
+      "Alert on suspicious paths (Startup, Temp, Public).",
+      "Combine with hash reputation."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 12",
+    "short": "RGC",
+    "name": "Registry Object Created/Deleted",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Registry key created or deleted.",
+    "mitre": [
+      "T1112",
+      "T1547"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 12 | project TimeGenerated, Computer, Image, TargetObject",
+      "splunk": "index=sysmon EventCode=12 | table _time host Image TargetObject"
+    },
+    "triageTips": [
+      "Watch autoruns and policy keys.",
+      "Join with 13/14 for registry modifications."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 13",
+    "short": "RGS",
+    "name": "Registry Value Set",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A registry value was set.",
+    "mitre": [
+      "T1112",
+      "T1547"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 13 | project TimeGenerated, Computer, Image, TargetObject, Details",
+      "splunk": "index=sysmon EventCode=13 | table _time host Image TargetObject Details"
+    },
+    "triageTips": [
+      "Alert on Run/RunOnce and WMI persistence keys.",
+      "Detect script engine policy bypasses."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 14",
+    "short": "ADS",
+    "name": "Registry Object Renamed",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A registry object was renamed (often part of tampering).",
+    "mitre": [
+      "T1112"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 14 | project TimeGenerated, Computer, Image, TargetObject, NewName",
+      "splunk": "index=sysmon EventCode=14 | table _time host Image TargetObject NewName"
+    },
+    "triageTips": [
+      "Rare; investigate carefully on servers and DCs.",
+      "Look for rename+hive moves to hide persistence."
+    ],
+    "severity": 3,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 15",
+    "short": "SHF",
+    "name": "FileCreateStreamHash",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "Alternate data stream file write with hash.",
+    "mitre": [
+      "T1564"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 15 | project TimeGenerated, Computer, Image, TargetFilename, Hashes",
+      "splunk": "index=sysmon EventCode=15 | table _time host Image TargetFilename Hashes"
+    },
+    "triageTips": [
+      "ADS rarely used legitimately; strong persistence/exfil signal.",
+      "Alert on Temp and user profile paths."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 17",
+    "short": "NP",
+    "name": "Pipe Created",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A named pipe was created.",
+    "mitre": [
+      "T1047",
+      "T1021"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 17 | project TimeGenerated, Computer, Image, PipeName",
+      "splunk": "index=sysmon EventCode=17 | table _time host Image PipeName"
+    },
+    "triageTips": [
+      "C2 frameworks have characteristic pipe names.",
+      "Correlate with 18 (connected) and parent process."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 18",
+    "short": "NPC",
+    "name": "Pipe Connected",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A named pipe connection was made.",
+    "mitre": [
+      "T1047",
+      "T1021"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 18 | project TimeGenerated, Computer, Image, PipeName",
+      "splunk": "index=sysmon EventCode=18 | table _time host Image PipeName"
+    },
+    "triageTips": [
+      "Detect lateral tools (PsExec, SMB exec variants).",
+      "Sequence 17\u219218 indicates active pipe use."
+    ],
+    "severity": 4,
+    "bbox": null
+  },
+  {
+    "id": "Sysmon 22",
+    "short": "DNS",
+    "name": "DNS Query",
+    "category": "Sysmon",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "description": "A DNS query with process context.",
+    "mitre": [
+      "T1071"
+    ],
+    "queries": {
+      "kql": "Sysmon | where EventID == 22 | project TimeGenerated, Computer, Image, QueryName, QueryStatus",
+      "splunk": "index=sysmon EventCode=22 | table _time host Image QueryName QueryStatus"
+    },
+    "triageTips": [
+      "Hunt for DGA-like domains and high request rates.",
+      "Correlate domains to threat intel feeds."
+    ],
+    "severity": 4,
+    "bbox": null
+  }
+]
